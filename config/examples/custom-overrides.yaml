@@ -1,0 +1,53 @@
+# Example: Custom overrides for your deployment
+# Copy this file and modify to match your environment
+#
+# Usage:
+#   cp config/examples/custom-overrides.yaml config/my-values.yaml
+#   # Edit config/my-values.yaml with your settings
+#   python scripts/deploy.py --values config/my-values.yaml
+
+# Your Docker image (if using custom image with extra dependencies)
+defaultAirflowRepository: your-registry.example.com/airflow
+defaultAirflowTag: "3.1.7-custom"
+
+# External database connection
+postgresql:
+  enabled: false
+
+data:
+  metadataConnection:
+    user: airflow
+    pass: "<your-password>"
+    protocol: postgresql
+    host: airflow-db.example.com
+    port: 5432
+    db: airflow
+    sslmode: require
+
+# DAG repository
+dags:
+  gitSync:
+    enabled: true
+    repo: "https://github.com/your-org/airflow-dags.git"
+    branch: "main"
+    subPath: "dags"
+    credentialsSecret: git-credentials
+
+# Ingress for your domain
+ingress:
+  web:
+    enabled: true
+    hosts:
+      - name: airflow.your-domain.com
+    tls:
+      enabled: true
+      secretName: airflow-tls-cert
+
+# Environment-specific Airflow configuration
+config:
+  core:
+    load_examples: "False"
+  logging:
+    remote_logging: "True"
+    remote_log_conn_id: "aws_default"
+    remote_base_log_folder: "s3://your-bucket/airflow/logs"

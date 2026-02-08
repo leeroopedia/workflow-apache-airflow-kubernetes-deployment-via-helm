@@ -1,0 +1,81 @@
+# Local/Development Airflow Helm Values
+# Minimal configuration for local development with minikube/kind
+#
+# Usage:
+#   helm install airflow apache-airflow/airflow -f config/templates/values-local.yaml
+
+# Use LocalExecutor for simplicity (no Redis/Celery needed)
+executor: "LocalExecutor"
+
+# Image configuration
+defaultAirflowRepository: apache/airflow
+defaultAirflowTag: "3.1.7"
+
+# Disable components not needed for local dev
+flower:
+  enabled: false
+
+redis:
+  enabled: false
+
+pgbouncer:
+  enabled: false
+
+triggerer:
+  enabled: true
+  replicas: 1
+
+# Use built-in PostgreSQL subchart
+postgresql:
+  enabled: true
+
+# Minimal resource requests for local development
+scheduler:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+
+webserver:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+  service:
+    type: NodePort
+
+# Load example DAGs for exploration
+config:
+  core:
+    load_examples: "True"
+    dags_folder: "/opt/airflow/dags"
+  webserver:
+    expose_config: "True"
+
+# Disable monitoring for local dev
+statsd:
+  enabled: false
+
+# Disable network policies
+networkPolicies:
+  enabled: false
+
+# Simple log configuration (no persistence)
+logs:
+  persistence:
+    enabled: false
+
+# No DAG persistence needed for local dev
+dags:
+  persistence:
+    enabled: false
+  gitSync:
+    enabled: false

@@ -1,0 +1,66 @@
+# KubernetesExecutor Configuration
+# Runs each task in its own Kubernetes pod for maximum isolation
+#
+# Usage:
+#   helm install airflow apache-airflow/airflow \
+#     -f config/templates/values-kubernetes-executor.yaml
+
+executor: "KubernetesExecutor"
+
+# KubernetesExecutor does not need Redis or Celery workers
+redis:
+  enabled: false
+
+flower:
+  enabled: false
+
+workers:
+  replicas: 0
+
+# Allow pod launching for KubernetesExecutor
+allowPodLaunching: true
+
+# Scheduler configuration
+scheduler:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: "1"
+      memory: 2Gi
+
+# Webserver
+webserver:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+
+# Triggerer for deferrable operators
+triggerer:
+  enabled: true
+  replicas: 1
+
+# DAGs via git-sync
+dags:
+  gitSync:
+    enabled: true
+    repo: "https://github.com/your-org/airflow-dags.git"
+    branch: "main"
+    subPath: "dags"
+    wait: 30
+
+# Airflow configuration
+config:
+  core:
+    load_examples: "False"
+  kubernetes_executor:
+    delete_worker_pods: "True"
+    delete_worker_pods_on_failure: "False"
+    worker_pods_creation_batch_size: 16

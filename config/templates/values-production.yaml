@@ -1,0 +1,218 @@
+# Production Airflow Helm Values
+# Full production configuration with CeleryExecutor, monitoring, and hardening
+#
+# Usage:
+#   helm install airflow apache-airflow/airflow \
+#     -f config/templates/values-production.yaml \
+#     -f config/examples/my-overrides.yaml
+
+# CeleryExecutor for distributed task execution
+executor: "CeleryExecutor"
+
+# Pin image by digest for immutable deployments
+defaultAirflowRepository: apache/airflow
+defaultAirflowTag: "3.1.7"
+# Uncomment and set digest for production:
+# images:
+#   airflow:
+#     digest: "sha256:<your-digest>"
+
+airflowVersion: "3.1.7"
+
+# --- Scheduler ---
+scheduler:
+  replicas: 2
+  resources:
+    requests:
+      cpu: "1"
+      memory: 2Gi
+    limits:
+      cpu: "2"
+      memory: 4Gi
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+
+# --- Webserver ---
+webserver:
+  replicas: 2
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: "1"
+      memory: 2Gi
+  service:
+    type: ClusterIP
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+
+# --- API Server ---
+apiServer:
+  replicas: 2
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: "1"
+      memory: 2Gi
+
+# --- Workers ---
+workers:
+  replicas: 3
+  resources:
+    requests:
+      cpu: "1"
+      memory: 2Gi
+    limits:
+      cpu: "2"
+      memory: 4Gi
+  persistence:
+    enabled: true
+    size: 100Gi
+  logGroomerSidecar:
+    retentionDays: 15
+
+# --- Triggerer ---
+triggerer:
+  enabled: true
+  replicas: 2
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+
+# --- DAG Processor ---
+dagProcessor:
+  enabled: true
+  replicas: 1
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: "1"
+      memory: 2Gi
+
+# --- Flower (Celery monitoring) ---
+flower:
+  enabled: true
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 250m
+      memory: 512Mi
+
+# --- Database ---
+# Use external managed PostgreSQL in production
+postgresql:
+  enabled: false
+
+data:
+  metadataSecretName: airflow-metadata-secret
+  resultBackendSecretName: airflow-result-backend-secret
+
+# --- PgBouncer (connection pooling) ---
+pgbouncer:
+  enabled: true
+  maxClientConn: 100
+  metadataPoolSize: 10
+  resultBackendPoolSize: 5
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+
+# --- Redis ---
+redis:
+  enabled: true
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 250m
+      memory: 512Mi
+
+# --- DAG Distribution via Git Sync ---
+dags:
+  persistence:
+    enabled: false
+  gitSync:
+    enabled: true
+    repo: "https://github.com/your-org/airflow-dags.git"
+    branch: "main"
+    subPath: "dags"
+    wait: 60
+
+# --- Logs Persistence ---
+logs:
+  persistence:
+    enabled: true
+    size: 100Gi
+    storageClassName: ""
+
+# --- Monitoring ---
+statsd:
+  enabled: true
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+
+# --- Security ---
+rbac:
+  create: true
+
+networkPolicies:
+  enabled: true
+
+# --- Airflow Configuration ---
+config:
+  core:
+    load_examples: "False"
+    dags_folder: "/opt/airflow/dags"
+    executor: "CeleryExecutor"
+  celery:
+    worker_concurrency: 16
+  webserver:
+    expose_config: "False"
+  logging:
+    remote_logging: "True"
+
+# --- Ingress ---
+ingress:
+  web:
+    enabled: true
+    annotations:
+      kubernetes.io/ingress.class: nginx
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+    hosts:
+      - name: airflow.example.com
+    tls:
+      enabled: true
+      secretName: airflow-tls
+
+# --- Cleanup ---
+cleanup:
+  enabled: true
+  schedule: "0 0 * * 0"
+  args:
+    - "db"
+    - "clean"
+    - "--clean-before-timestamp"
+    - "$(date -d '-90 days' +%Y-%m-%d)"
